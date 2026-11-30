@@ -1,0 +1,19 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: payment
+    
+mock-pg:
+  delay-ms: 5000  # DELAY: 해당 시간만큼 기다린 뒤 승인
+  hang-ms: 30000  # APPROVE_THEN_HANG: 승인 후 이만큼 응답 지연
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: always
