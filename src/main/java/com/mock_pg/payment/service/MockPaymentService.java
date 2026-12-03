@@ -3,6 +3,7 @@ package com.mock_pg.payment.service;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -18,20 +19,37 @@ public class MockPaymentService {
 
 	private final ConcurrentHashMap<String, Payment> payments = new ConcurrentHashMap<>();
 	
+	private final long latencyMinMs;
+	
+	private final long latencyMaxMs;
+	
 	private final long delayMs;
 	
 	private final long hangMs;
 	
 	public MockPaymentService(
+			@Value("${mock-pg.latency-min-ms}") long latencyMinMs,
+			@Value("${mock-pg.latency-max-ms}") long latencyMaxMs,
 			@Value("${mock-pg.delay-ms}") long delayMs,
 			@Value("${mock-pg.hang-ms}") long hangMs
 	) {
+		if (latencyMinMs < 0 || latencyMaxMs < latencyMinMs) {
+			throw new IllegalStateException(
+					"mock-pg.latency-min-ms 는 0 이상, latency-max-ms 는 min 이상이어야 합니다."
+			);
+		}
+		
+		this.latencyMinMs = latencyMinMs;
+		this.latencyMaxMs = latencyMaxMs;
 		this.delayMs = delayMs;
 		this.hangMs = hangMs;
 	}
 	
 	public Payment confirm(ConfirmRequest request, MockScenario scenario) {
 		validate(request);
+		
+		// 실제 PG 처리 시간 흉내
+		sleep(randomLatency());
 		
 		// 1. 처리 전 실패
 		if (scenario == MockScenario.ERROR) {
@@ -67,6 +85,14 @@ public class MockPaymentService {
 		return Optional.ofNullable(payments.get(orderId));
 	}
 	
+	private long randomLatency() {
+		if (latencyMaxMs <= 0) {
+			return 0;
+		}
+		
+		return ThreadLocalRandom.current().nextLong(latencyMinMs, latencyMaxMs + 1);
+	}
+	
 	private void validate(ConfirmRequest request) {
 		boolean usable =
 				request.orderId() == null
@@ -80,6 +106,10 @@ public class MockPaymentService {
 	}
 	
 	private void sleep(long ms) {
+		if (ms <= 0) {
+			return;
+		}
+		
 		try {
 			Thread.sleep(ms);
 		} catch (InterruptedException e) {

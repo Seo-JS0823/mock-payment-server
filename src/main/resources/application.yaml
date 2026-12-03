@@ -4,10 +4,15 @@ server:
 spring:
   application:
     name: payment
+  threads:
+    virtual:
+      enabled: true         # sleep 중 OS 스레드 점유하지 않게 가상 스레드 사용
     
 mock-pg:
-  delay-ms: 5000  # DELAY: 해당 시간만큼 기다린 뒤 승인
-  hang-ms: 30000  # APPROVE_THEN_HANG: 승인 후 이만큼 응답 지연
+  latency-min-ms: 200       # 모든 승인 요청의 기본 처리 시간 
+  latency-max-ms: 400
+  delay-ms: 5000            # DELAY: 해당 시간만큼 기다린 뒤 승인
+  hang-ms: 30000            # APPROVE_THEN_HANG: 승인 후 이만큼 응답 지연
 
 management:
   endpoints:
